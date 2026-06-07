@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "limits": [
+    {
+      "name": "platform january cap",
+      "scope": {
+        "team": "platform",
+        "month": "2026-01"
+      },
+      "amount": 0.30
+    },
+    {
+      "name": "research cap",
+      "scope": {
+        "team": "research"
+      },
+      "amount": 0.10
+    }
+  ]
+}

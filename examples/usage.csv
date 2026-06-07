@@ -1,0 +1,4 @@
+provider,model,input_tokens,output_tokens,cached_tokens,requests,user,team,project,timestamp
+example-ai,example-small,50000,10000,2000,5,alice,platform,demo,2026-01-09T10:00:00Z
+example-ai,example-large,100000,30000,0,3,bob,platform,demo,2026-02-01T11:00:00Z
+example-ai,example-small,15000,4000,0,2,cara,research,eval,2026-02-04T15:00:00Z

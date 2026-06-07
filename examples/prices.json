@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "note": "Example placeholder prices only. Replace with your own approved price table.",
+  "prices": [
+    {
+      "provider": "example-ai",
+      "model": "example-small",
+      "input_per_1m": 0.2,
+      "output_per_1m": 0.6,
+      "cached_input_per_1m": 0.05
+    },
+    {
+      "provider": "example-ai",
+      "model": "example-large",
+      "input_per_1m": 1.0,
+      "output_per_1m": 3.0,
+      "cached_input_per_1m": 0.25
+    }
+  ]
+}
