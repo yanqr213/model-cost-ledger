@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from model_cost_ledger.anomalies import detect_anomalies
 from model_cost_ledger.budgets import BudgetError, evaluate_budgets, validate_budget
@@ -66,6 +67,27 @@ class BudgetReportCliTests(unittest.TestCase):
         text = render_report(report, "markdown")
         self.assertIn("# Model Cost Ledger Report", text)
 
+    def test_render_junit_report_for_budget_breach_and_anomaly(self):
+        report = build_report(
+            [],
+            [],
+            {"requests": 1, "input_tokens": 1, "output_tokens": 0, "cached_tokens": 0, "total_cost": 2.0, "currency": "USD"},
+            [{"provider": "p", "model": "m", "team": "platform", "project": "demo", "month": "2026-01", "reasons": ["cost_spike"]}],
+            [{"name": "cap", "scope": {"team": "platform"}, "amount": 1.0, "actual": 2.0, "over_by": 1.0, "currency": "USD", "records": 1}],
+        )
+        suite = ET.fromstring(render_report(report, "junit"))
+        self.assertEqual(suite.attrib["tests"], "2")
+        self.assertEqual(suite.attrib["failures"], "2")
+        self.assertIsNotNone(suite.find("./testcase[@classname='model_cost_ledger.budget']/failure"))
+        self.assertIn("cost_spike", suite.find("./testcase[@classname='model_cost_ledger.anomaly']/failure").attrib["message"])
+
+    def test_render_junit_report_has_summary_case_when_clean(self):
+        report = build_report([], [], {"requests": 0, "total_cost": 0.0, "currency": "USD"}, [], [])
+        suite = ET.fromstring(render_report(report, "junit"))
+        self.assertEqual(suite.attrib["tests"], "1")
+        self.assertEqual(suite.attrib["failures"], "0")
+        self.assertIsNotNone(suite.find("./testcase[@name='budget-and-anomaly-check']"))
+
     def test_cli_report_stdout_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             usage, prices, _budget = self.write_files(Path(tmp))
@@ -81,6 +103,32 @@ class BudgetReportCliTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 code = main(["check", "--usage", str(usage), "--prices", str(prices), "--budget", str(budget)])
             self.assertEqual(code, EXIT_BUDGET_EXCEEDED)
+
+    def test_cli_report_writes_junit_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            usage, prices, budget = self.write_files(root, budget_amount=0.01)
+            output = root / "reports" / "cost-ledger.xml"
+            with redirect_stdout(io.StringIO()):
+                code = main(
+                    [
+                        "check",
+                        "--usage",
+                        str(usage),
+                        "--prices",
+                        str(prices),
+                        "--budget",
+                        str(budget),
+                        "--format",
+                        "junit",
+                        "--output",
+                        str(output),
+                    ]
+                )
+            self.assertEqual(code, EXIT_BUDGET_EXCEEDED)
+            suite = ET.fromstring(output.read_text(encoding="utf-8"))
+            self.assertEqual(suite.attrib["failures"], "1")
+            self.assertIsNotNone(suite.find("./testcase/failure"))
 
     def test_cli_error_returns_one_for_missing_usage(self):
         err = io.StringIO()

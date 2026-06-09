@@ -1,6 +1,6 @@
 # Model Cost Ledger
 
-离线 AI/LLM 使用成本台账 CLI。它读取 usage JSONL/CSV、可配置 JSON 价格表和预算阈值，输出 Markdown/JSON/CSV 报告，并支持按团队、项目、月份、模型等维度汇总。
+离线 AI/LLM 使用成本台账 CLI。它读取 usage JSONL/CSV、可配置 JSON 价格表和预算阈值，输出 Markdown/JSON/CSV/JUnit 报告，并支持按团队、项目、月份、模型等维度汇总。
 
 它不会联网，不需要 API key，也不内置任何真实供应商价格。默认价格表只是占位示例，请替换为你自己审批过的价格。
 
@@ -10,6 +10,7 @@
 python -m pip install -e .
 model-cost-ledger inspect --usage examples/usage.jsonl --prices examples/prices.json
 model-cost-ledger report --usage examples/usage.jsonl --prices examples/prices.json --format markdown
+model-cost-ledger report --usage examples/usage.jsonl --prices examples/prices.json --budget examples/budget.json --format junit --output reports/cost-ledger.xml
 model-cost-ledger check --usage examples/usage.jsonl --prices examples/prices.json --budget examples/budget.json
 ```
 
@@ -105,7 +106,9 @@ JSONL 示例：
 
 ## 报告格式
 
-`--format markdown|json|csv`。Markdown 和 JSON 包含汇总、分组明细、异常和预算超限；CSV 输出分组明细，适合再导入电子表格。
+`--format markdown|json|csv|junit`。Markdown 和 JSON 包含汇总、分组明细、异常和预算超限；CSV 输出分组明细，适合再导入电子表格。
+
+JUnit XML 会把每个预算超限和成本异常渲染成一个 failed testcase；没有超限或异常时会输出一个通过的 summary testcase。它适合上传到 CI 测试结果视图，或者作为 artifact 保留给 FinOps、SRE 和模型平台团队排查。
 
 可用汇总维度：
 
@@ -132,6 +135,41 @@ python -m unittest discover -s tests -v
 
 CI 使用 GitHub Actions 执行同样的安装和测试命令。
 
+推荐在 CI 中先生成报告，再执行预算 gate，这样即使 `check` 返回 `2`，报告文件也已经存在：
+
+```yaml
+- name: Build cost reports
+  run: |
+    model-cost-ledger report \
+      --usage reports/usage.jsonl \
+      --prices config/model-prices.json \
+      --budget config/model-budget.json \
+      --format markdown \
+      --output artifacts/model-cost-ledger.md
+    model-cost-ledger report \
+      --usage reports/usage.jsonl \
+      --prices config/model-prices.json \
+      --budget config/model-budget.json \
+      --format junit \
+      --output artifacts/model-cost-ledger.xml
+
+- name: Enforce budget
+  run: |
+    model-cost-ledger check \
+      --usage reports/usage.jsonl \
+      --prices config/model-prices.json \
+      --budget config/model-budget.json \
+      --format json \
+      --output artifacts/model-cost-ledger.json
+
+- name: Upload cost reports
+  if: always()
+  uses: actions/upload-artifact@v4
+  with:
+    name: model-cost-ledger
+    path: artifacts/model-cost-ledger.*
+```
+
 ## 限制
 
 - 不联网，不会自动获取最新模型价格。
@@ -147,7 +185,7 @@ Model Cost Ledger 在本地读取文件并在本地输出报告。它不会上�
 
 ## English
 
-Model Cost Ledger is an offline AI/LLM cost operations CLI. It reads usage JSONL/CSV files, a configurable JSON price table, and optional budget thresholds, then writes Markdown, JSON, or CSV reports grouped by team, project, month, provider, model, or user.
+Model Cost Ledger is an offline AI/LLM cost operations CLI. It reads usage JSONL/CSV files, a configurable JSON price table, and optional budget thresholds, then writes Markdown, JSON, CSV, or JUnit reports grouped by team, project, month, provider, model, or user.
 
 It does not connect to the internet, does not need API keys, and does not hard-code live provider prices. The bundled prices are placeholders only; replace them with your own approved price table.
 
@@ -157,6 +195,7 @@ It does not connect to the internet, does not need API keys, and does not hard-c
 python -m pip install -e .
 model-cost-ledger inspect --usage examples/usage.jsonl --prices examples/prices.json
 model-cost-ledger report --usage examples/usage.jsonl --prices examples/prices.json --format markdown
+model-cost-ledger report --usage examples/usage.jsonl --prices examples/prices.json --budget examples/budget.json --format junit --output reports/cost-ledger.xml
 model-cost-ledger check --usage examples/usage.jsonl --prices examples/prices.json --budget examples/budget.json
 ```
 
@@ -231,7 +270,9 @@ Exit codes:
 
 ### Reports
 
-Use `--format markdown|json|csv`. Markdown and JSON include summary, grouped rows, anomalies, and budget breaches. CSV outputs grouped rows for spreadsheet import.
+Use `--format markdown|json|csv|junit`. Markdown and JSON include summary, grouped rows, anomalies, and budget breaches. CSV outputs grouped rows for spreadsheet import.
+
+JUnit XML maps each budget breach and anomaly to a failed testcase. Clean reports still include one passing summary testcase, which keeps CI test views explicit instead of empty.
 
 Supported group dimensions are `provider`, `model`, `user`, `team`, `project`, and `month`.
 
@@ -247,6 +288,14 @@ python -m unittest discover -s tests -v
 ```
 
 CI runs the same editable install and unittest discovery command.
+
+For CI, generate artifacts before enforcing the budget so failure emails still have reports to inspect:
+
+```bash
+model-cost-ledger report --usage reports/usage.jsonl --prices config/model-prices.json --budget config/model-budget.json --format markdown --output artifacts/model-cost-ledger.md
+model-cost-ledger report --usage reports/usage.jsonl --prices config/model-prices.json --budget config/model-budget.json --format junit --output artifacts/model-cost-ledger.xml
+model-cost-ledger check --usage reports/usage.jsonl --prices config/model-prices.json --budget config/model-budget.json --format json --output artifacts/model-cost-ledger.json
+```
 
 ### Limitations
 

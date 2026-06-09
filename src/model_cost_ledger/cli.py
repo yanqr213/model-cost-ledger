@@ -71,7 +71,7 @@ def add_report_arguments(parser: argparse.ArgumentParser, require_budget: bool) 
         default="team,project,month",
         help="comma-separated dimensions: provider,model,user,team,project,month",
     )
-    parser.add_argument("--format", "-f", choices=("markdown", "json", "csv"), default="markdown")
+    parser.add_argument("--format", "-f", choices=("markdown", "json", "csv", "junit"), default="markdown")
     parser.add_argument("--output", "-o", help="write report to file instead of stdout")
     parser.add_argument("--anomaly-multiplier", type=float, default=3.0, help="standard-deviation multiplier for cost spikes")
 
