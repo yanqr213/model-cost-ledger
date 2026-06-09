@@ -158,6 +158,7 @@ def write_output(text: str, output: Optional[str]) -> None:
     if output:
         path = Path(output)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8", newline="")
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
     else:
         print(text, end="")
